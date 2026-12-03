@@ -1,6 +1,7 @@
+import { CORPUS_EXHIBITS } from "./corpus-v4";
 import type { Exhibit } from "./types";
 
-export const SEED_EXHIBITS: Exhibit[] = [
+export const FEATURED_EXHIBITS: Exhibit[] = [
   {
     id: "exh-ips-2006",
     slug: "cellules-ips-yamanaka-2006",
@@ -290,4 +291,17 @@ export const SEED_EXHIBITS: Exhibit[] = [
     impact_score: 93,
     trust_status: "uncertain",
   },
+];
+
+const featuredSlugs = new Set(FEATURED_EXHIBITS.map((e) => e.slug));
+const featuredTitles = new Set(
+  FEATURED_EXHIBITS.map((e) => e.title.toLowerCase())
+);
+
+export const SEED_EXHIBITS: Exhibit[] = [
+  ...FEATURED_EXHIBITS,
+  ...CORPUS_EXHIBITS.filter(
+    (e) =>
+      !featuredSlugs.has(e.slug) && !featuredTitles.has(e.title.toLowerCase())
+  ),
 ];

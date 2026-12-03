@@ -1,21 +1,28 @@
 @import "tailwindcss";
 
 :root {
-  --bg-paper: #faf8f4;
-  --bg-surface: #f2efe8;
-  --bg-card: #ffffff;
-  --ink: #141413;
-  --ink-muted: #5c5952;
-  --border-hairline: #e3ddd2;
-  --accent: #1b3b6f;
-  --accent-hover: #132c54;
+  /* Palette officielle extraite de www.louvre.fr/visites-en-ligne */
+  --louvre-black: #000000;
+  --louvre-charcoal: #1a1a1a;
+  --louvre-ink: #333333;
+  --louvre-muted: #5a5a5a;
+  --louvre-subtle: #707070;
+  --louvre-border: #e5e5e5;
+  --louvre-border-strong: #c6c6c6;
+  --louvre-stone: #f6f6f6;
+  --louvre-white: #ffffff;
+  --louvre-teal: #007a7c;
+  --louvre-teal-hover: #005f61;
+  --louvre-teal-light: #1ba39c;
+  --louvre-gold: #c5a059;
 }
 
 @theme inline {
-  --color-background: var(--bg-paper);
-  --color-foreground: var(--ink);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, Cambria, "Times New Roman", serif;
+  --color-background: var(--louvre-white);
+  --color-foreground: var(--louvre-charcoal);
+  --font-sans: "Roboto", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  --font-serif: "EB Garamond", Georgia, "Times New Roman", serif;
+  --font-display: "Montserrat", "Roboto", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -24,16 +31,24 @@ html {
 }
 
 body {
-  background-color: var(--bg-paper);
-  color: var(--ink);
+  background-color: var(--louvre-white);
+  color: var(--louvre-charcoal);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+.font-louvre-serif {
+  font-family: "EB Garamond", Georgia, "Times New Roman", serif;
+}
+
+.font-louvre-label {
+  font-family: "Montserrat", "Roboto", ui-sans-serif, sans-serif;
 }
 
 @keyframes museumEnterNext {
   from {
     opacity: 0;
-    transform: translateX(18px);
+    transform: translateX(16px);
   }
   to {
     opacity: 1;
@@ -44,7 +59,7 @@ body {
 @keyframes museumEnterPrev {
   from {
     opacity: 0;
-    transform: translateX(-18px);
+    transform: translateX(-16px);
   }
   to {
     opacity: 1;

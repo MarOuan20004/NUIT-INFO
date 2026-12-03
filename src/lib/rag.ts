@@ -1,12 +1,15 @@
 import { generateEmbedding768, generateGeminiJson } from "./gemini";
 import { withResolvedImage } from "./images";
 import {
+  getMemoryDocumentsWithVectors,
   getMemoryExhibitsWithVectors,
+  getMemoryRagExcerptsWithVectors,
   getSupabaseClient,
+  insertDocument,
   insertExhibit,
   listExhibits,
 } from "./store";
-import type { Era, Exhibit, TrustStatus } from "./types";
+import type { Era, Exhibit, MuseumDocument, TrustStatus } from "./types";
 
 function cosineSimilarity(a: number[], b: number[]): number {
   let dot = 0;
@@ -55,7 +58,6 @@ export async function retrieveRelevantExhibits(
   const supabase = getSupabaseClient();
 
   if (supabase) {
-    // Ensure seed exists before querying RPC
     await listExhibits();
     const { data, error } = await supabase.rpc("match_exhibits", {
       query_embedding: embedding,
@@ -74,7 +76,6 @@ export async function retrieveRelevantExhibits(
     }
   }
 
-  // Fallback hybride cosinus + recouvrement lexical sur les vecteurs en mémoire
   const memExhibits = getMemoryExhibitsWithVectors();
   const scored = memExhibits
     .map((ex) => {
@@ -86,7 +87,10 @@ export async function retrieveRelevantExhibits(
       const similarity = Math.min(0.99, Math.max(0, cos * 0.65 + lex * 0.35));
       const { embedding: _e, ...rest } = ex;
       void _e;
-      return withResolvedImage({ ...rest, similarity: Number(similarity.toFixed(3)) });
+      return withResolvedImage({
+        ...rest,
+        similarity: Number(similarity.toFixed(3)),
+      });
     })
     .sort((a, b) => (b.similarity ?? 0) - (a.similarity ?? 0))
     .slice(0, limit);
@@ -96,6 +100,98 @@ export async function retrieveRelevantExhibits(
     usedGeminiEmbedding: usedGemini,
     backend: "memory-cosine",
   };
+}
+
+export async function retrieveRelevantDocuments(
+  query: string,
+  limit = 4
+): Promise<MuseumDocument[]> {
+  const { embedding } = await generateEmbedding768(query);
+  const supabase = getSupabaseClient();
+  const collected: MuseumDocument[] = [];
+
+  if (supabase) {
+    const [{ data, error }, { data: rxData, error: rxError }] = await Promise.all([
+      supabase.rpc("match_documents", {
+        query_embedding: embedding,
+        match_threshold: 0.12,
+        match_count: limit,
+      }),
+      supabase.rpc("match_rag_excerpts", {
+        query_embedding: embedding,
+        match_threshold: 0.12,
+        match_count: limit,
+      }),
+    ]);
+
+    if (!error && Array.isArray(data)) {
+      collected.push(...(data as MuseumDocument[]));
+    }
+    if (!rxError && Array.isArray(rxData)) {
+      for (const rx of rxData as Array<{
+        id: string;
+        excel_object_id: string;
+        excel_doc_id: string;
+        info_type: string;
+        content: string;
+        similarity: number;
+      }>) {
+        collected.push({
+          id: `rx-${rx.id}`,
+          title: `Extrait ${rx.id} (${rx.info_type}) · ${rx.excel_object_id}`,
+          category: rx.info_type,
+          year: 2026,
+          source: rx.excel_doc_id || "Extraits_RAG",
+          content: rx.content,
+          added_by: "Corpus v4",
+          similarity: rx.similarity,
+          created_at: new Date().toISOString(),
+        });
+      }
+    }
+    if (collected.length > 0) {
+      return collected
+        .sort((a, b) => (b.similarity ?? 0) - (a.similarity ?? 0))
+        .slice(0, limit);
+    }
+  }
+
+  const memDocs = getMemoryDocumentsWithVectors().map((doc) => {
+    const cos = cosineSimilarity(embedding, doc.embedding);
+    const lex = lexicalOverlap(
+      query,
+      `${doc.title} ${doc.category} ${doc.source} ${doc.content}`
+    );
+    const similarity = Math.min(0.99, Math.max(0, cos * 0.6 + lex * 0.4));
+    const { embedding: _e, ...rest } = doc;
+    void _e;
+    return { ...rest, similarity: Number(similarity.toFixed(3)) };
+  });
+
+  const memExcerpts = getMemoryRagExcerptsWithVectors().map((rx) => {
+    const cos = cosineSimilarity(embedding, rx.embedding);
+    const lex = lexicalOverlap(
+      query,
+      `${rx.excel_object_id} ${rx.info_type} ${rx.content}`
+    );
+    const similarity = Math.min(0.99, Math.max(0, cos * 0.55 + lex * 0.45));
+    return {
+      id: `rx-${rx.id}`,
+      title: `Extrait ${rx.id} (${rx.info_type}) · ${rx.excel_object_id}`,
+      category: rx.info_type,
+      year: 2026,
+      source: rx.excel_doc_id || "Extraits_RAG",
+      content: rx.content,
+      added_by: "Corpus v4",
+      similarity: Number(similarity.toFixed(3)),
+      created_at: "2026-12-03T18:00:00.000Z",
+    } satisfies MuseumDocument;
+  });
+
+  return [...memDocs, ...memExcerpts]
+    .filter((d) => (d.similarity ?? 0) >= 0.15)
+    .sort((a, b) => (b.similarity ?? 0) - (a.similarity ?? 0))
+    .slice(0, limit);
 }
 
 export async function ingestExhibitToRag(input: {
@@ -141,7 +237,7 @@ export async function ingestExhibitToRag(input: {
       source_url: input.source_url ?? "",
       image_url: input.image_url ?? "",
       impact_score:
-        input.impact_score === undefined ? 80 : input.impact_score,
+        input.impact_score === undefined ? 85 : input.impact_score,
       trust_status:
         input.trust_status ?? (safeYear <= 2026 ? "verified" : "uncertain"),
     },
@@ -151,43 +247,93 @@ export async function ingestExhibitToRag(input: {
   return { exhibit, storageMode, usedGeminiEmbedding: usedGemini };
 }
 
+export async function ingestDocumentToRag(input: {
+  title: string;
+  category: string;
+  year: number;
+  source: string;
+  content: string;
+  added_by?: string;
+}): Promise<{
+  document: MuseumDocument;
+  storageMode: "supabase" | "memory";
+  usedGeminiEmbedding: boolean;
+}> {
+  const safeYear = Math.min(2046, Math.max(2006, Math.round(input.year)));
+  const fullText = `${input.title} (${safeYear}, ${input.category}, ${input.source})\n${input.content}`;
+  const { embedding, usedGemini } = await generateEmbedding768(fullText);
+
+  const { document, storageMode } = await insertDocument(
+    {
+      title: input.title,
+      category: input.category,
+      year: safeYear,
+      source: input.source,
+      content: input.content,
+      added_by: input.added_by ?? "Administrateur",
+    },
+    embedding
+  );
+
+  return { document, storageMode, usedGeminiEmbedding: usedGemini };
+}
+
 export async function answerMuseumQuestionWithRag(question: string): Promise<{
   answer: string;
   sources: Exhibit[];
+  documentSources: MuseumDocument[];
   backend: "supabase-pgvector" | "memory-cosine";
   usedGemini: boolean;
 }> {
-  const { matches, backend } = await retrieveRelevantExhibits(question, 4);
+  const [{ matches, backend }, documentSources] = await Promise.all([
+    retrieveRelevantExhibits(question, 4),
+    retrieveRelevantDocuments(question, 2),
+  ]);
 
-  const contextBlock = matches
+  const exhibitContext = matches
     .map(
       (m, i) =>
-        `[${i + 1}] ${m.title} (${m.year}, salle "${m.hall}", statut: ${m.trust_status}) — ${m.summary} | Détails: ${m.details}`
+        `[${i + 1}] ${m.title} (${m.year}, pôle "${m.hall}", statut: ${m.trust_status}) — ${m.summary} | Détails: ${m.details}`
+    )
+    .join("\n");
+
+  const docContext = documentSources
+    .map(
+      (d, i) =>
+        `[Doc ${i + 1}] ${d.title} (${d.year}, source: ${d.source}) — ${d.content}`
     )
     .join("\n");
 
   const { data, usedGemini } = await generateGeminiJson<{ answer: string }>(
-    "Tu es le guide conservateur du Musée des Réussites de l'Humanité (2006-2046). Réponds uniquement en t'appuyant sur les extraits du catalogue fournis, en citant les titres et années entre crochets [1], [2]. Signale clairement quand une œuvre relève d'un souvenir incertain de 2027-2046. Réponds en JSON strict: {\"answer\": \"...\"}.",
-    `Question du visiteur : ${question}\n\nExtraits récupérés par le RAG :\n${contextBlock}`
+    "Tu es le guide conservateur du Musée des Réussites de l'Humanité (2006-2046). Réponds de manière concise et précise en t'appuyant sur les œuvres [1], [2]... et les archives documentaires [Doc 1] fournies. Signale clairement quand une archive relève d'un souvenir prospectif de 2027-2046. Réponds en JSON strict: {\"answer\": \"...\"}.",
+    `Question du visiteur : ${question}\n\nŒuvres récupérées par RAG :\n${exhibitContext}\n\nArchives documentaires Admin :\n${docContext || "(aucun document supplémentaire)"}`
   );
 
   if (data?.answer) {
-    return { answer: data.answer, sources: matches, backend, usedGemini };
+    return {
+      answer: data.answer,
+      sources: matches,
+      documentSources,
+      backend,
+      usedGemini,
+    };
   }
 
-  // Fallback déterministe RAG si pas de clé Gemini
   const fallbackLines = matches
     .map(
       (m, i) =>
-        `[${i + 1}] **${m.title}** (${m.year}, ${m.hall}) : ${m.summary} *(statut : ${
-          m.trust_status === "verified" ? "vérifié" : "souvenir 2046 à confirmer"
-        })*`
+        `[${i + 1}] ${m.title} (${m.year}, ${m.hall}) — ${m.summary}`
     )
     .join("\n");
+  const docNote =
+    documentSources.length > 0
+      ? `\nArchives documentaires liées : ${documentSources.map((d) => `${d.title} (${d.year})`).join(" ; ")}.`
+      : "";
 
   return {
-    answer: `Voici les œuvres les plus pertinentes trouvées dans le catalogue RAG pour « ${question} » :\n${fallbackLines}`,
+    answer: `Voici les archives les plus pertinentes trouvées par le RAG pour « ${question} » :\n${fallbackLines}${docNote}`,
     sources: matches,
+    documentSources,
     backend,
     usedGemini: false,
   };

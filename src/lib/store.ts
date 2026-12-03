@@ -1,21 +1,71 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import {
+  CORPUS_DOCUMENTS,
+  CORPUS_EXPOSITIONS,
+  CORPUS_RAG_EXCERPTS,
+  type CorpusExposition,
+  type CorpusRagExcerpt,
+} from "./corpus-v4";
 import { SEED_EXHIBITS } from "./seed-data";
 import { deterministicEmbedding768, generateEmbedding768 } from "./gemini";
 import { withResolvedImage } from "./images";
-import type { Exhibit } from "./types";
+import type { Exhibit, MuseumDocument } from "./types";
+
+const CURATED_DOCUMENTS: MuseumDocument[] = [
+  {
+    id: "doc-manifeste-2026",
+    title: "Manifeste curatorial — La traversée 2006–2046",
+    category: "Archive Curatorial",
+    year: 2026,
+    source: "Comité de conservation — 20e Nuit de l'Info",
+    content:
+      "Ce musée rassemble les réussites avérées de l'Humanité depuis 2006 ainsi que les souvenirs rapportés d'une brève projection en 2046. Chaque archive distingue clairement les faits documentés (2006–2026) des visions prospectives (2027–2046).",
+    added_by: "Administrateur",
+    created_at: "2026-12-03T18:00:00.000Z",
+  },
+  {
+    id: "doc-climat-2035",
+    title: "Note de synthèse : Villes résilientes & matériaux vivants",
+    category: "Climat & Énergie",
+    year: 2035,
+    source: "Rapport prospectif 2046",
+    content:
+      "L'association de sols urbains perméables, de bétons auto-cicatrisants au mycélium et de micro-turbines d'eau pluviale a réduit les îlots de chaleur de 4 à 6 °C tout en diminuant les coûts de maintenance des infrastructures.",
+    added_by: "Administrateur",
+    created_at: "2026-12-03T18:10:00.000Z",
+  },
+  {
+    id: "doc-sante-2024",
+    title: "Dossier scientifique : Du génome programmable à la biologie structurale",
+    category: "Santé & Vivant",
+    year: 2024,
+    source: "Archives Nobel & EMBL-EBI",
+    content:
+      "Des cellules iPS (2006) à CRISPR-Cas9 (2012) puis AlphaFold (2020), la convergence entre biologie moléculaire et apprentissage profond a permis d'ouvrir gratuitement plus de 200 millions de structures protéiques aux chercheurs.",
+    added_by: "Administrateur",
+    created_at: "2026-12-03T18:20:00.000Z",
+  },
+];
+
+const SEED_DOCUMENTS: MuseumDocument[] = [
+  ...CURATED_DOCUMENTS,
+  ...CORPUS_DOCUMENTS,
+];
 
 interface InMemoryStore {
   exhibits: Array<Exhibit & { embedding: number[] }>;
+  documents: Array<MuseumDocument & { embedding: number[] }>;
+  ragExcerpts: Array<CorpusRagExcerpt & { embedding: number[] }>;
   supabaseSeeded: boolean;
 }
 
 const globalForStore = globalThis as unknown as {
-  __museeStore?: InMemoryStore;
+  __museeStoreV3?: InMemoryStore;
 };
 
 function getInMemoryStore(): InMemoryStore {
-  if (!globalForStore.__museeStore) {
-    globalForStore.__museeStore = {
+  if (!globalForStore.__museeStoreV3) {
+    globalForStore.__museeStoreV3 = {
       exhibits: SEED_EXHIBITS.map((ex) => ({
         ...withResolvedImage(ex),
         created_at: ex.created_at ?? new Date().toISOString(),
@@ -23,10 +73,22 @@ function getInMemoryStore(): InMemoryStore {
           `${ex.title} ${ex.hall} ${ex.inventor} ${ex.summary} ${ex.details}`
         ),
       })),
+      documents: SEED_DOCUMENTS.map((doc) => ({
+        ...doc,
+        embedding: deterministicEmbedding768(
+          `${doc.title} ${doc.category} ${doc.source} ${doc.content}`
+        ),
+      })),
+      ragExcerpts: CORPUS_RAG_EXCERPTS.map((rx) => ({
+        ...rx,
+        embedding: deterministicEmbedding768(
+          `${rx.excel_object_id} ${rx.info_type} ${rx.content}`
+        ),
+      })),
       supabaseSeeded: false,
     };
   }
-  return globalForStore.__museeStore;
+  return globalForStore.__museeStoreV3;
 }
 
 export function isSupabaseConfigured(): boolean {
@@ -76,11 +138,13 @@ async function ensureSupabaseSeeded(supabase: SupabaseClient): Promise<void> {
   );
 
   if (missingSeeds.length > 0) {
+    const bulkMode = missingSeeds.length > 20;
     const rowsWithImage = await Promise.all(
       missingSeeds.map(async (ex) => {
-        const { embedding } = await generateEmbedding768(
-          `${ex.title} ${ex.hall} ${ex.inventor} ${ex.summary} ${ex.details}`
-        );
+        const text = `${ex.title} ${ex.hall} ${ex.inventor} ${ex.summary} ${ex.details}`;
+        const embedding = bulkMode
+          ? deterministicEmbedding768(text)
+          : (await generateEmbedding768(text)).embedding;
         return {
           slug: ex.slug,
           title: ex.title,
@@ -103,7 +167,6 @@ async function ensureSupabaseSeeded(supabase: SupabaseClient): Promise<void> {
       .from("exhibits")
       .upsert(rowsWithImage, { onConflict: "slug" });
 
-    // Si migration_v2.sql n'a pas encore ajouté la colonne image_url, réessayer sans image_url
     if (upsertErr && /image_url/i.test(upsertErr.message)) {
       const legacyRows = rowsWithImage.map(({ image_url: _img, ...rest }) => {
         void _img;
@@ -222,8 +285,127 @@ export async function insertExhibit(
   return { exhibit: withResolvedImage(rest), storageMode: "memory" };
 }
 
+export async function deleteExhibitById(id: string): Promise<boolean> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { error } = await supabase.from("exhibits").delete().eq("id", id);
+    if (!error) return true;
+  }
+  const mem = getInMemoryStore();
+  const before = mem.exhibits.length;
+  mem.exhibits = mem.exhibits.filter((e) => e.id !== id);
+  return mem.exhibits.length < before;
+}
+
 export function getMemoryExhibitsWithVectors(): Array<
   Exhibit & { embedding: number[] }
 > {
   return getInMemoryStore().exhibits;
+}
+
+/* ---------- Archives documentaires Admin (indexées dans le RAG) ---------- */
+
+export async function listDocuments(): Promise<{
+  documents: MuseumDocument[];
+  storageMode: "supabase" | "memory";
+}> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("museum_documents")
+      .select("id, title, category, year, source, content, added_by, created_at")
+      .order("created_at", { ascending: false });
+
+    if (!error && data) {
+      return { documents: data as MuseumDocument[], storageMode: "supabase" };
+    }
+  }
+
+  const mem = getInMemoryStore();
+  return {
+    documents: mem.documents.map(({ embedding: _e, ...rest }) => {
+      void _e;
+      return rest;
+    }),
+    storageMode: "memory",
+  };
+}
+
+export async function insertDocument(
+  input: Omit<MuseumDocument, "id" | "created_at">,
+  embedding: number[]
+): Promise<{ document: MuseumDocument; storageMode: "supabase" | "memory" }> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("museum_documents")
+      .insert({
+        title: input.title,
+        category: input.category,
+        year: input.year,
+        source: input.source,
+        content: input.content,
+        added_by: input.added_by,
+        embedding,
+      })
+      .select("id, title, category, year, source, content, added_by, created_at")
+      .single();
+
+    if (!error && data) {
+      return { document: data as MuseumDocument, storageMode: "supabase" };
+    }
+  }
+
+  const mem = getInMemoryStore();
+  const created: MuseumDocument & { embedding: number[] } = {
+    ...input,
+    id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    created_at: new Date().toISOString(),
+    embedding,
+  };
+  mem.documents.unshift(created);
+  const { embedding: _e, ...rest } = created;
+  void _e;
+  return { document: rest, storageMode: "memory" };
+}
+
+export async function deleteDocumentById(id: string): Promise<boolean> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { error } = await supabase
+      .from("museum_documents")
+      .delete()
+      .eq("id", id);
+    if (!error) return true;
+  }
+  const mem = getInMemoryStore();
+  const before = mem.documents.length;
+  mem.documents = mem.documents.filter((d) => d.id !== id);
+  return mem.documents.length < before;
+}
+
+export function getMemoryDocumentsWithVectors(): Array<
+  MuseumDocument & { embedding: number[] }
+> {
+  return getInMemoryStore().documents;
+}
+
+export function getMemoryRagExcerptsWithVectors(): Array<
+  CorpusRagExcerpt & { embedding: number[] }
+> {
+  return getInMemoryStore().ragExcerpts;
+}
+
+export async function listExpositions(): Promise<CorpusExposition[]> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("expositions")
+      .select("id, name, theme, type, description, period_covered")
+      .order("id", { ascending: true });
+    if (!error && Array.isArray(data) && data.length > 0) {
+      return data as CorpusExposition[];
+    }
+  }
+  return CORPUS_EXPOSITIONS;
 }

@@ -19,6 +19,18 @@ export interface Exhibit {
   created_at?: string;
 }
 
+export interface MuseumDocument {
+  id: string;
+  title: string;
+  category: string;
+  year: number;
+  source: string;
+  content: string;
+  added_by: string;
+  similarity?: number;
+  created_at: string;
+}
+
 export interface DocAgentStep {
   agent: string;
   role: string;

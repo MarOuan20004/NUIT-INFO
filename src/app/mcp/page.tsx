@@ -8,13 +8,13 @@ const MCP_TOOLS = [
     name: "search_museum_rag",
     kind: "Lecture RAG",
     description:
-      "Recherche sémantique vectorielle dans le catalogue 2006–2046 (retourne années, titres, résumés, image_url et similarités).",
+      "Recherche sémantique vectorielle dans les œuvres 2006–2046 (titres, années, image_url, similarités).",
   },
   {
     name: "verify_claim_info_intox",
-    kind: "Analyse Maths + IA",
+    kind: "Maths + IA",
     description:
-      "Calcule le score de fiabilité pondéré à 5 critères, la marge d'incertitude et les zones incertaines d'un texte.",
+      "Calcule le score de fiabilité pondéré à 5 critères, la marge d'incertitude et les zones incertaines.",
   },
   {
     name: "restore_memory_docagent",
@@ -26,7 +26,7 @@ const MCP_TOOLS = [
     name: "publish_museum_exhibit",
     kind: "Action sécurisée",
     description:
-      "Ajoute une nouvelle œuvre en base Supabase et l'indexe dans le RAG. Protégé par Zod, filtre anti-injection et garde-fou confirm: true.",
+      "Ajoute une nouvelle œuvre en base et l'indexe dans le RAG. Protégé par Zod, filtre anti-injection et confirm: true.",
   },
 ];
 
@@ -64,7 +64,7 @@ export default function McpPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Clipboard optional
+      // ignore
     }
   }
 
@@ -127,67 +127,64 @@ export default function McpPage() {
 
   return (
     <div className="space-y-10">
-      {/* En-tête éditorial */}
-      <section className="border-b border-[#E3DDD2] pb-8 space-y-3">
-        <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#1B3B6F]">
+      <section className="bg-black p-8 md:p-10 text-white space-y-3">
+        <p className="font-louvre-label text-[11px] font-semibold uppercase tracking-[0.22em] text-[#FFDB7D]">
           Défi Cyberg « IA qu&apos;à demander » · Streamable HTTP MCP
         </p>
-        <h1 className="font-serif text-3xl font-normal tracking-tight text-[#141413] md:text-4xl">
+        <h1 className="font-louvre-serif text-4xl font-normal text-white md:text-5xl">
           Serveur MCP du Musée
         </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-[#5C5952]">
-          Tout assistant compatible Model Context Protocol (Claude, Cursor,
-          Copilot, MCP Inspector) peut interroger le catalogue RAG, vérifier une
-          affirmation, restaurer un souvenir ou publier une œuvre via{" "}
-          <code className="border border-[#E3DDD2] bg-white px-2 py-0.5 font-mono text-xs text-[#1B3B6F]">
+        <p className="max-w-2xl text-sm font-light leading-relaxed text-[#C6C6C6]">
+          Connectez Claude, Cursor ou MCP Inspector directement sur{" "}
+          <code className="border border-white/25 bg-[#1A1A1A] px-2 py-0.5 font-mono text-xs text-[#FFDB7D]">
             /api/mcp
-          </code>
-          .
+          </code>{" "}
+          pour interroger le RAG, vérifier une affirmation, exécuter DocAgent ou
+          publier une œuvre.
         </p>
       </section>
 
       <section className="grid gap-8 lg:grid-cols-12">
-        {/* Liste des 4 tools + sécurité */}
         <div className="lg:col-span-6 space-y-4">
-          <h2 className="font-serif text-2xl text-[#141413]">
+          <h2 className="font-louvre-serif text-3xl text-black">
             Quatre tools exposés
           </h2>
-          <div className="divide-y divide-[#E3DDD2] border border-[#E3DDD2] bg-white">
+          <div className="divide-y divide-[#E5E5E5] border border-[#E5E5E5] bg-white">
             {MCP_TOOLS.map((tool) => (
               <div key={tool.name} className="p-5 space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <code className="font-mono text-xs font-semibold text-[#1B3B6F]">
+                <div className="flex items-center justify-between gap-2">
+                  <code className="font-mono text-xs font-bold text-[#007A7C]">
                     {tool.name}
                   </code>
-                  <span className="text-[11px] uppercase tracking-[0.14em] text-[#5C5952]">
+                  <span className="font-louvre-label text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5A5A5A]">
                     {tool.kind}
                   </span>
                 </div>
-                <p className="text-xs leading-relaxed text-[#5C5952]">
+                <p className="text-xs font-light leading-relaxed text-[#333333]">
                   {tool.description}
                 </p>
               </div>
             ))}
           </div>
 
-          <div className="flex items-start gap-2.5 border-l-2 border-[#2D6A4F] bg-[#F5FBF7] p-4 text-xs text-[#2C2B28]">
+          <div className="flex items-start gap-2.5 border-l-2 border-[#007A7C] bg-[#F6F6F6] p-4 text-xs text-[#333333]">
             <ShieldCheck
-              className="mt-0.5 h-4 w-4 shrink-0 text-[#2D6A4F]"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[#007A7C]"
               aria-hidden="true"
             />
             <span>
-              Sécurité active : validation Zod stricte, blocage basique des
-              injections de prompt, prévisualisation obligatoire avant écriture
-              si <code className="font-mono">confirm=false</code>, et support
-              optionnel de jeton Bearer (<code className="font-mono">MCP_API_TOKEN</code>).
+              Sécurité active : validation Zod, filtre anti-injection de prompt,
+              confirmation obligatoire{" "}
+              <code className="font-mono font-semibold">confirm=true</code> sur
+              l&apos;écriture et auth Bearer optionnelle via{" "}
+              <code className="font-mono font-semibold">MCP_API_TOKEN</code>.
             </span>
           </div>
         </div>
 
-        {/* Testeur JSON-RPC + snippet client */}
         <div className="lg:col-span-6 space-y-6">
-          <div className="border border-[#E3DDD2] bg-white p-6 space-y-4">
-            <h2 className="font-serif text-2xl text-[#141413]">
+          <div className="border border-[#E5E5E5] bg-[#F6F6F6] p-6 space-y-4">
+            <h2 className="font-louvre-serif text-3xl text-black">
               Console de test JSON-RPC
             </h2>
 
@@ -195,7 +192,7 @@ export default function McpPage() {
               value={selectedTool}
               onChange={(e) => setSelectedTool(e.target.value)}
               aria-label="Choisir un tool MCP à tester"
-              className="w-full border border-[#D4CEC2] bg-[#FAF8F4] px-3 py-2.5 text-xs font-mono text-[#141413] focus:border-[#1B3B6F] focus:outline-none"
+              className="w-full border border-[#C6C6C6] bg-white px-3.5 py-2.5 font-mono text-xs text-black focus:border-black focus:outline-none"
             >
               <option value="search_museum_rag">
                 search_museum_rag (Lecture RAG)
@@ -207,7 +204,7 @@ export default function McpPage() {
                 restore_memory_docagent (Multi-agents)
               </option>
               <option value="publish_museum_exhibit">
-                publish_museum_exhibit (Action · garde-fou confirm=false)
+                publish_museum_exhibit (Action · confirm=false)
               </option>
             </select>
 
@@ -216,16 +213,16 @@ export default function McpPage() {
                 value={queryInput}
                 onChange={(e) => setQueryInput(e.target.value)}
                 aria-label="Requête de test RAG"
-                className="w-full border border-[#D4CEC2] bg-[#FAF8F4] px-3 py-2 text-xs text-[#141413] focus:border-[#1B3B6F] focus:outline-none"
+                className="w-full border border-[#C6C6C6] bg-white px-3.5 py-2.5 text-xs text-black focus:border-black focus:outline-none"
               />
             )}
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2.5">
               <button
                 type="button"
                 disabled={loading}
                 onClick={() => void runRpc("tools/call")}
-                className="inline-flex items-center gap-2 bg-[#1B3B6F] px-4 py-2.5 text-xs font-medium text-white transition hover:bg-[#132C54] disabled:opacity-50"
+                className="font-louvre-label inline-flex items-center gap-2 rounded-full bg-black px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition hover:bg-[#007A7C] disabled:opacity-50"
               >
                 <Play className="h-3.5 w-3.5" aria-hidden="true" />
                 {loading ? "Appel MCP…" : "Exécuter tools/call"}
@@ -234,28 +231,28 @@ export default function McpPage() {
                 type="button"
                 disabled={loading}
                 onClick={() => void runRpc("tools/list")}
-                className="border border-[#D4CEC2] bg-white px-4 py-2.5 text-xs font-medium text-[#141413] transition hover:border-[#1B3B6F] hover:text-[#1B3B6F] disabled:opacity-50"
+                className="font-louvre-label rounded-full border border-black bg-white px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-black transition hover:bg-black hover:text-white disabled:opacity-50"
               >
-                Lister les tools (tools/list)
+                tools/list
               </button>
             </div>
 
             {responseText && (
-              <pre className="max-h-72 overflow-auto border border-[#E3DDD2] bg-[#FAF8F4] p-4 font-mono text-[11px] leading-relaxed text-[#141413]">
+              <pre className="max-h-72 overflow-auto border border-[#E5E5E5] bg-white p-4 font-mono text-[11px] leading-relaxed text-[#1A1A1A]">
                 {responseText}
               </pre>
             )}
           </div>
 
-          <div className="border border-[#E3DDD2] bg-[#F2EFE8]/70 p-6 space-y-3">
+          <div className="border border-[#E5E5E5] bg-white p-6 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#141413]">
-                Configuration client MCP (Claude / Cursor)
+              <h3 className="font-louvre-label text-[11px] font-semibold uppercase tracking-[0.16em] text-black">
+                Config client MCP (Claude / Cursor)
               </h3>
               <button
                 type="button"
                 onClick={() => void handleCopyConfig()}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1B3B6F] hover:underline"
+                className="font-louvre-label inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#007A7C] hover:underline"
               >
                 {copied ? (
                   <>
@@ -268,7 +265,7 @@ export default function McpPage() {
                 )}
               </button>
             </div>
-            <pre className="overflow-x-auto border border-[#E3DDD2] bg-white p-3.5 font-mono text-[11px] text-[#141413]">
+            <pre className="overflow-x-auto border border-[#E5E5E5] bg-[#F6F6F6] p-4 font-mono text-[11px] text-black">
               {clientConfigSnippet}
             </pre>
           </div>

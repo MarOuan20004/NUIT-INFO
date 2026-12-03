@@ -1,26 +1,33 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Compass } from "lucide-react";
 
 export default function NotFound() {
   return (
-    <div className="mx-auto my-12 max-w-lg border border-[#E3DDD2] bg-white p-10 text-center space-y-5">
-      <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#5C5952]">
-        Erreur 404 · Archive introuvable
+    <div className="mx-auto my-16 max-w-xl border border-[#E5E5E5] bg-[#F6F6F6] p-12 text-center space-y-5">
+      <p className="font-louvre-label text-[11px] font-semibold uppercase tracking-[0.2em] text-[#007A7C]">
+        Erreur 404 · Salle introuvable
       </p>
-      <h1 className="font-serif text-3xl font-normal tracking-tight text-[#141413]">
+      <h1 className="font-louvre-serif text-3xl font-normal text-black md:text-4xl">
         Cette archive n&apos;existe pas dans le musée.
       </h1>
-      <p className="text-sm leading-relaxed text-[#5C5952]">
-        L&apos;adresse demandée ne correspond à aucune œuvre ou année recensée
-        dans le catalogue 2006–2046.
+      <p className="text-sm leading-relaxed text-[#5A5A5A]">
+        L&apos;adresse demandée ne correspond à aucune œuvre ni galerie recensée
+        entre 2006 et 2046.
       </p>
-      <div className="pt-2">
+      <div className="flex flex-wrap justify-center gap-3 pt-2">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 bg-[#1B3B6F] px-5 py-2.5 text-xs font-medium tracking-wide text-white transition hover:bg-[#132C54]"
+          className="font-louvre-label inline-flex items-center gap-2 rounded-full bg-black px-6 py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition hover:bg-[#333333]"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Revenir à l&apos;exposition
+          Retour à l&apos;accueil
+        </Link>
+        <Link
+          href="/explore"
+          className="font-louvre-label inline-flex items-center gap-2 rounded-full border border-black bg-white px-6 py-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-black transition hover:bg-black hover:text-white"
+        >
+          <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+          Exploration libre
         </Link>
       </div>
     </div>
