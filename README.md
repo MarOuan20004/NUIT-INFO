@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Le Musée des Réussites de l'Humanité (2006–2046) — Nuit de l'Info 2026
 
-## Getting Started
+Application web dynamique full-stack (**Next.js 15 + TypeScript + Supabase PostgreSQL/pgvector + Google Gemini + Serveur MCP HTTP**) intégrant les 5 défis sélectionnés :
 
-First, run the development server:
+1. **IA qu'à demander 🙋 (Cyberg)** — Serveur MCP HTTP en ligne sur `/api/mcp` avec 4 tools (`search_museum_rag`, `verify_claim_info_intox`, `restore_memory_docagent`, `publish_museum_exhibit`).
+2. **All in sur l'expérience utilisateur (CGI)** — Salon *Bluff Temporel & TCG du Musée* (`/casino`) avec Jetons de Curiosité gratuits, Conseiller probabiliste IA/RAG, mode aléatoire, sons Web Audio et page 404 thématisée.
+3. **Data Detective (BGH Experts & Conseils)** — Audit transparent du score moyen du Musée (`/data-detective`), anomalies rejouables (doublon + score NULL), comparaison avant/après et journal d'audit persisté.
+4. **DocAgent (Quicky Prime)** — Atelier multi-agents (`/docagent`) à 4 agents (*Analyseur, Chercheur RAG, Vérificateur, Rédacteur*), diff avant validation, export `.md`/`.json` et publication directe en BDD + RAG.
+5. **Info ou intox ? (A2TS)** — Labo Maths + IA (`/info-intox`) à 5 critères pondérés explicables, intervalle d'incertitude, corroboration RAG et 3 exemples pré-chargés.
+
+---
+
+## Démarrage local immédiat (même sans clés API)
+
+L'application démarre avec un **fallback mémoire + embeddings déterministes locaux** si les variables d'environnement ne sont pas encore renseignées :
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ouvrez [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Mise en ligne 100 % gratuite (0 €, sans carte bancaire)
 
-## Learn More
+### 1. Base de données & RAG vectoriel — **Supabase**
+1. Créez un compte gratuit sur [https://supabase.com](https://supabase.com) et un nouveau projet.
+2. Ouvrez **SQL Editor → New Query**, collez le contenu de `supabase/schema.sql` et cliquez sur **Run**.
+3. Dans **Project Settings → API**, récupérez :
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY`
 
-To learn more about Next.js, take a look at the following resources:
+### 2. LLM & Embeddings gratuits — **Google AI Studio (Gemini)**
+1. Allez sur [https://aistudio.google.com/apikey](https://aistudio.google.com/apikey) (gratuit, sans CB).
+2. Créez une clé API → `GEMINI_API_KEY`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### 3. Déploiement Web + API + Serveur MCP — **Vercel**
+1. Poussez ce dossier sur un dépôt GitHub.
+2. Importez le dépôt sur [https://vercel.com](https://vercel.com) (plan Hobby gratuit, sans CB).
+3. Ajoutez les 4 variables d'environnement (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`) puis cliquez sur **Deploy**.
+4. À la première visite de `/`, l'application insère automatiquement les œuvres initiales et leurs vecteurs `pgvector` dans Supabase.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## Brancher un client MCP (`IA qu'à demander`)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Le serveur MCP est accessible en **Streamable HTTP** sur :
+- Local : `http://localhost:3000/api/mcp`
+- En ligne : `https://VOTRE-SITE.vercel.app/api/mcp`
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Exemple avec Cursor / Claude Desktop / MCP Inspector (`mcp-remote`)
+
+```json
+{
+  "mcpServers": {
+    "musee-nuit-info-2026": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://VOTRE-SITE.vercel.app/api/mcp"]
+    }
+  }
+}
+```
+
+### Test rapide avec `curl`
+
+```bash
+curl -s -X POST https://VOTRE-SITE.vercel.app/api/mcp \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/list",
+    "params": {}
+  }'
+```
+
+### Sécurité du serveur MCP
+- Validation stricte des entrées via **Zod** (bornes de longueurs et années `2006–2046`).
+- Détection et blocage des tentatives basiques de **prompt injection** / balises HTML.
+- Le tool d'écriture (`publish_museum_exhibit`) exige explicitement `confirm: true` (sinon renvoie un aperçu sans modifier la BDD).
+- Protection optionnelle par jeton Bearer via la variable `MCP_API_TOKEN`.
