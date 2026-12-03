@@ -83,6 +83,7 @@ function createMuseumMcpServer(): McpServer {
                   inventor: m.inventor,
                   trust_status: m.trust_status,
                   impact_score: m.impact_score,
+                  image_url: m.image_url,
                   similarity: m.similarity,
                   summary: m.summary,
                 })),
@@ -204,6 +205,11 @@ function createMuseumMcpServer(): McpServer {
         inventor: z.string().min(2).max(120).describe("Inventeur ou collectif"),
         summary: z.string().min(10).max(400).describe("Résumé court (1-2 phrases)"),
         details: z.string().min(15).max(3000).describe("Notice détaillée"),
+        image_url: z
+          .string()
+          .max(400)
+          .optional()
+          .describe("URL ou chemin local d'image optionnel (/images/... ou https://...)"),
         confirm: z
           .boolean()
           .describe(
@@ -212,7 +218,16 @@ function createMuseumMcpServer(): McpServer {
       },
       annotations: { destructiveHint: false, idempotentHint: false },
     },
-    async ({ title, year, hall, inventor, summary, details, confirm }) => {
+    async ({
+      title,
+      year,
+      hall,
+      inventor,
+      summary,
+      details,
+      image_url,
+      confirm,
+    }) => {
       const combined = `${title} ${summary} ${details}`;
       if (detectPromptInjection(combined)) {
         return {
@@ -253,6 +268,7 @@ function createMuseumMcpServer(): McpServer {
         inventor: sanitizeText(inventor),
         summary: sanitizeText(summary),
         details: sanitizeText(details),
+        image_url: image_url ? sanitizeText(image_url) : undefined,
       });
 
       return {

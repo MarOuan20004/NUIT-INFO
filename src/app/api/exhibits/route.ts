@@ -13,6 +13,7 @@ const CreateExhibitSchema = z.object({
   summary: z.string().trim().min(10).max(400),
   details: z.string().trim().min(15).max(4000),
   source_url: z.string().trim().max(300).optional(),
+  image_url: z.string().trim().max(400).optional(),
   impact_score: z.number().int().min(0).max(100).nullable().optional(),
   trust_status: z.enum(["verified", "uncertain", "intox"]).optional(),
 });

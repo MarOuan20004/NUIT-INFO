@@ -2,63 +2,52 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Bot,
-  Cpu,
-  Dices,
-  FileSearch,
-  Landmark,
-  ShieldAlert,
-} from "lucide-react";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Le Musée & RAG", icon: Landmark },
-  { href: "/data-detective", label: "Data Detective", icon: FileSearch },
-  { href: "/docagent", label: "DocAgent", icon: Bot },
-  { href: "/info-intox", label: "Info ou Intox", icon: ShieldAlert },
-  { href: "/casino", label: "All-In Casino", icon: Dices },
-  { href: "/mcp", label: "Serveur MCP", icon: Cpu },
+  { href: "/", label: "Exposition" },
+  { href: "/docagent", label: "DocAgent" },
+  { href: "/info-intox", label: "Info ou Intox" },
+  { href: "/mcp", label: "Serveur MCP" },
 ];
 
 export default function Navbar() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-amber-400/20 bg-[#0b1730]/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <header className="sticky top-0 z-40 border-b border-[#E3DDD2] bg-[#FAF8F4]/95 backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 md:px-8">
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-left focus:outline-none focus:ring-2 focus:ring-amber-400 rounded-lg px-1"
+          className="group flex items-baseline gap-3 rounded focus:outline-none focus:ring-2 focus:ring-[#1B3B6F]"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-400/15 border border-amber-400/40 text-amber-300">
-            <Landmark className="h-5 w-5" aria-hidden="true" />
+          <span className="font-serif text-lg font-semibold tracking-tight text-[#141413] transition group-hover:text-[#1B3B6F]">
+            Musée 2006–2046
           </span>
-          <div>
-            <p className="text-sm font-bold tracking-wide text-amber-300">
-              MUSÉE 2006–2046
-            </p>
-            <p className="text-[11px] text-slate-300">
-              Réussites de l&apos;Humanité · Nuit de l&apos;Info
-            </p>
-          </div>
+          <span className="hidden text-xs tracking-wide text-[#5C5952] sm:inline">
+            Réussites de l&apos;Humanité
+          </span>
         </Link>
 
-        <nav aria-label="Navigation principale" className="flex flex-wrap gap-1.5">
+        <nav aria-label="Navigation principale" className="flex flex-wrap items-center gap-6">
           {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
             const active = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-amber-400 ${
+                className={`relative py-1 text-sm transition focus:outline-none focus:ring-2 focus:ring-[#1B3B6F] ${
                   active
-                    ? "bg-amber-400 text-slate-950 shadow-sm"
-                    : "bg-slate-900/80 text-slate-200 hover:bg-slate-800 border border-slate-700/70"
+                    ? "font-semibold text-[#1B3B6F]"
+                    : "text-[#5C5952] hover:text-[#141413]"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 {item.label}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-0 -bottom-[17px] left-0 h-[2px] bg-[#1B3B6F]"
+                  />
+                )}
               </Link>
             );
           })}

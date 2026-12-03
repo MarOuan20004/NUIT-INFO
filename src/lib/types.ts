@@ -12,24 +12,11 @@ export interface Exhibit {
   summary: string;
   details: string;
   source_url?: string;
+  image_url?: string;
   impact_score: number | null;
   trust_status: TrustStatus;
-  is_duplicate_anomaly?: boolean;
   similarity?: number;
   created_at?: string;
-}
-
-export interface AuditLog {
-  id: string;
-  exhibit_id: string;
-  exhibit_title: string;
-  anomaly_type: string;
-  initial_metric: number;
-  corrected_metric: number;
-  decision: "accepted" | "flagged";
-  reason: string;
-  reviewer: string;
-  created_at: string;
 }
 
 export interface DocAgentStep {
@@ -56,6 +43,7 @@ export interface DocAgentResult {
     summary: string;
     details: string;
     impact_score: number;
+    image_url?: string;
   };
   missingOrContradictions: string[];
   diffs: DocAgentDiffField[];
@@ -78,30 +66,12 @@ export interface InfoIntoxResult {
   criteria: InfoIntoxCriterion[];
   detectedClues: string[];
   uncertainties: string[];
-  ragReferences: Array<{ title: string; year: number; trust_status: TrustStatus; similarity: number }>;
+  ragReferences: Array<{
+    title: string;
+    year: number;
+    trust_status: TrustStatus;
+    similarity: number;
+  }>;
   aiExplanation: string;
   usedGemini: boolean;
-}
-
-export interface CasinoCard {
-  id: string;
-  title: string;
-  year: number;
-  hall: string;
-  pitch: string;
-  rarity: "Commune" | "Rare" | "Légendaire";
-  isBluff: boolean;
-  revealExplanation: string;
-  advisorOdds: number;
-  advisorHint: string;
-}
-
-export interface CasinoSession {
-  session_id: string;
-  player_name: string;
-  tokens: number;
-  wins: number;
-  losses: number;
-  unlocked_cards: CasinoCard[];
-  updated_at: string;
 }

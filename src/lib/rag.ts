@@ -1,4 +1,5 @@
 import { generateEmbedding768, generateGeminiJson } from "./gemini";
+import { withResolvedImage } from "./images";
 import {
   getMemoryExhibitsWithVectors,
   getSupabaseClient,
@@ -64,7 +65,9 @@ export async function retrieveRelevantExhibits(
 
     if (!error && Array.isArray(data) && data.length > 0) {
       return {
-        matches: data as Exhibit[],
+        matches: (data as Exhibit[])
+          .filter((m) => m.slug !== "alphafold-repliement-proteines-doublon")
+          .map((m) => withResolvedImage(m)),
         usedGeminiEmbedding: usedGemini,
         backend: "supabase-pgvector",
       };
@@ -83,7 +86,7 @@ export async function retrieveRelevantExhibits(
       const similarity = Math.min(0.99, Math.max(0, cos * 0.65 + lex * 0.35));
       const { embedding: _e, ...rest } = ex;
       void _e;
-      return { ...rest, similarity: Number(similarity.toFixed(3)) };
+      return withResolvedImage({ ...rest, similarity: Number(similarity.toFixed(3)) });
     })
     .sort((a, b) => (b.similarity ?? 0) - (a.similarity ?? 0))
     .slice(0, limit);
@@ -103,6 +106,7 @@ export async function ingestExhibitToRag(input: {
   summary: string;
   details: string;
   source_url?: string;
+  image_url?: string;
   impact_score?: number | null;
   trust_status?: TrustStatus;
 }): Promise<{
@@ -135,11 +139,11 @@ export async function ingestExhibitToRag(input: {
       summary: input.summary,
       details: input.details,
       source_url: input.source_url ?? "",
+      image_url: input.image_url ?? "",
       impact_score:
         input.impact_score === undefined ? 80 : input.impact_score,
       trust_status:
         input.trust_status ?? (safeYear <= 2026 ? "verified" : "uncertain"),
-      is_duplicate_anomaly: false,
     },
     embedding
   );
